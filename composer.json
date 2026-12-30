@@ -1,0 +1,31 @@
+{
+    "name": "automatio/contao-automatio-bundle",
+    "description": "Research a question, write a news draft with sources, check a text or read a page in the Contao back end, with the Automatio agent",
+    "type": "contao-bundle",
+    "license": "MIT",
+    "keywords": ["contao", "contao-bundle", "automatio", "ai", "ai-agent", "research", "news"],
+    "homepage": "https://github.com/automatio-co/contao-automatio-bundle",
+    "authors": [{ "name": "Automatio", "email": "support@automatio.ai", "homepage": "https://automatio.ai" }],
+    "support": {
+        "issues": "https://github.com/automatio-co/contao-automatio-bundle/issues",
+        "source": "https://github.com/automatio-co/contao-automatio-bundle"
+    },
+    "require": {
+        "php": ">=8.1",
+        "automatio/automatio-php": "^1.1",
+        "contao/core-bundle": "^5.3 || ^6.0"
+    },
+    "require-dev": {
+        "contao/manager-plugin": "^2.0",
+        "contao/news-bundle": "^5.3 || ^6.0"
+    },
+    "suggest": {
+        "contao/news-bundle": "Drafts are saved as unpublished news"
+    },
+    "conflict": {
+        "contao/manager-plugin": "<2.0 || >=3.0"
+    },
+    "autoload": { "psr-4": { "Automatio\\ContaoBundle\\": "src/" } },
+    "extra": { "contao-manager-plugin": "Automatio\\ContaoBundle\\ContaoManager\\Plugin" },
+    "config": { "allow-plugins": { "contao-components/installer": true, "contao/manager-plugin": true, "php-http/discovery": false } }
+}

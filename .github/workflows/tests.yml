@@ -1,0 +1,58 @@
+name: Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  contao:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { contao: "6.0.*", php: "8.4" }
+          - { contao: "5.3.*", php: "8.2" }
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ALLOW_EMPTY_PASSWORD: "yes", MYSQL_DATABASE: contao }
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-retries=20
+    env:
+      AUTOMATIO_BASE_URL: http://127.0.0.1:8099/api/v1
+      AUTOMATIO_API_KEY: test-key
+      PHP_CLI_SERVER_WORKERS: 6
+      DATABASE_URL: mysql://root:@127.0.0.1:3306/contao?serverVersion=8.4.0
+      APP_SECRET: only-for-the-test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, mbstring, dom, json, curl, intl, mysqli, pdo_mysql, zip
+          coverage: none
+      - run: git clone --depth 1 https://github.com/automatio-co/automatio-php
+      - name: The panel files are the ones of the PHP client
+        run: for f in desk.js desk.css; do diff automatio-php/resources/$f public/$f; done
+      - name: Contao with the bundle
+        run: |
+          composer create-project --no-progress contao/managed-edition /tmp/site "${{ matrix.contao }}"
+          cd /tmp/site
+          composer config repositories.client '{"type":"path","url":"'$GITHUB_WORKSPACE'/automatio-php","options":{"versions":{"automatio/automatio-php":"1.1.0"}}}'
+          composer config repositories.bundle '{"type":"path","url":"'$GITHUB_WORKSPACE'","options":{"versions":{"automatio/contao-automatio-bundle":"1.0.0"}}}'
+          composer require --no-progress automatio/contao-automatio-bundle:1.0.0
+          vendor/bin/contao-console contao:migrate --no-interaction
+          for name in boss reader; do
+            vendor/bin/contao-console contao:user:create --username=$name --name=$name --email=$name@example.com --language=en --password=Test-password-1 --no-interaction $([ $name = boss ] && echo --admin)
+          done
+          php $GITHUB_WORKSPACE/test/setup.php 127.0.0.1 3306 contao
+          node $GITHUB_WORKSPACE/automatio-php/testing/fake-api.mjs 8099 &
+          php -S 127.0.0.1:8080 -t public > /tmp/server.log 2>&1 &
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: mkdir -p shots && node test/e2e.mjs
+      - if: always()
+        run: grep -vE 'Accepted|Closing| \[(200|302|303|304)\]' /tmp/server.log | tail -30
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.php }}
+          path: shots
