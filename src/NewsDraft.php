@@ -43,7 +43,7 @@ class NewsDraft
         $news = new NewsModel();
         $news->pid = $archive;
         $news->tstamp = $now;
-        $news->headline = mb_substr($title, 0, 255);
+        $news->headline = self::noInsertTags(mb_substr($title, 0, 255));
         $news->alias = $this->slug->generate($title, [], static fn (string $alias): bool => NewsModel::countBy('alias', $alias) > 0);
         $news->author = $user instanceof BackendUser ? (int) $user->id : 0;
         $news->date = $now;
@@ -58,14 +58,19 @@ class NewsDraft
         $text->sorting = 128;
         $text->tstamp = $now;
         $text->type = 'text';
-        // An answer is text, so an insert tag in it is shown and not run.
-        $text->text = str_replace(['{{', '}}'], ['&#123;&#123;', '&#125;&#125;'], $html);
+        $text->text = self::noInsertTags($html);
         $text->save();
 
         return [
             'url' => $this->router->generate('contao_backend', ['do' => 'news', 'table' => 'tl_content', 'id' => $news->id]),
             'message' => 'Saved as unpublished news.',
         ];
+    }
+
+    /** An answer is text, so an insert tag in it is shown and not run. */
+    private static function noInsertTags(string $text): string
+    {
+        return str_replace(['{{', '}}'], ['&#123;&#123;', '&#125;&#125;'], $text);
     }
 
     private function findArchive(): int

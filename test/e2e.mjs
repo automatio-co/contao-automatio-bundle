@@ -1,7 +1,8 @@
 // Works the bundle in a real Contao with a real browser. See .github/workflows/tests.yml.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { checkDesk } from "../automatio-php/testing/desk-check.mjs";
+import { checkDesk, saveTemplateDraft } from "../automatio-php/testing/desk-check.mjs";
+import { execFileSync } from "node:child_process";
 
 const base = "http://127.0.0.1:8080";
 const browser = await chromium.launch();
@@ -35,6 +36,11 @@ try {
   await page.locator(".automatio-desk__text").waitFor();
   assert.equal(await page.locator(".automatio-desk__text").count(), 1);
   const saved = await checkDesk(page, { shot: "shots/panel.png" });
+  // Insert tags from an answer are stored as text, in the headline too.
+  await saveTemplateDraft(page);
+  const stored = execFileSync("php", ["test/stored.php", "127.0.0.1", "3306", "contao"], { encoding: "utf8" });
+  assert.match(stored, /Heat pumps &#123;&#123;date::Y/);
+  assert.ok(!stored.includes("{{"), `An insert tag would run: ${stored}`);
   assert.match(saved.message, /Saved as unpublished news/);
   await page.goto(saved.url);
   await page.getByText("moves heat instead").first().waitFor();
